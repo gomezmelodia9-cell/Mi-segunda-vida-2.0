@@ -1,0 +1,11 @@
+package com.misegundavida;
+import android.app.*; import android.os.*; import android.webkit.*; import android.content.*; import android.net.Uri; import java.net.*; import java.io.*; import org.json.*;
+public class Main extends Activity {
+ WebView w; ValueCallback<Uri[]> file;
+ public void onCreate(Bundle b){super.onCreate(b); w=new WebView(this);setContentView(w); w.getSettings().setJavaScriptEnabled(true);w.getSettings().setDomStorageEnabled(true);w.getSettings().setAllowFileAccess(false);w.addJavascriptInterface(new Bridge(),"Native"); w.setWebViewClient(new WebViewClient(){public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r){return true;}}); w.setWebChromeClient(new WebChromeClient(){public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams p){if(file!=null)file.onReceiveValue(null);file=cb;try{startActivityForResult(p.createIntent(),9);}catch(Exception e){file.onReceiveValue(null);file=null;}return true;}}); w.loadUrl("file:///android_asset/index.html");}
+ protected void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(r==9&&file!=null){file.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(c,d));file=null;}}
+ public void onBackPressed(){w.evaluateJavascript("window.back && back()",null);}
+ class Bridge {
+ @JavascriptInterface public String complete(String endpoint,String key,String body){try{URL u=new URL(endpoint);if(!u.getProtocol().equals("https"))throw new Exception("Solo HTTPS"); HttpURLConnection c=(HttpURLConnection)u.openConnection();c.setInstanceFollowRedirects(false);c.setRequestMethod("POST");c.setConnectTimeout(15000);c.setReadTimeout(60000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("Authorization","Bearer "+key);try(OutputStream o=c.getOutputStream()){o.write(body.getBytes("UTF-8"));}int status=c.getResponseCode();if(status!=200)throw new Exception("HTTP "+status);String s=new java.util.Scanner(c.getInputStream(),"UTF-8").useDelimiter("\\A").next();return new JSONObject(s).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");}catch(Exception e){return "ERROR: "+e.getMessage();}}
+ }
+}
